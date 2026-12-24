@@ -6,7 +6,9 @@ unless Setting.get('system_init_done')
   password = "Lab-#{SecureRandom.alphanumeric(16)}"
   User.create!(
     login: 'admin@example.com', email: 'admin@example.com', password: password,
-    firstname: 'Demo', lastname: 'Admin', roles: Role.where(name: %w[Admin Agent])
+    firstname: 'Demo', lastname: 'Admin', roles: Role.where(name: %w[Admin Agent]),
+    group_names_access_map: { Group.first.name => 'full' }, # to see the demo ticket
+    preferences: { intro: true } # skips the introduction
   )
   Setting.set('system_init_done', true)
   puts "Administrator: admin@example.com, password: #{password}"

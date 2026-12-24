@@ -10,5 +10,6 @@ COPY lab/control-entrypoint.sh /usr/local/bin/
 ENTRYPOINT ["bash", "/usr/local/bin/control-entrypoint.sh"]
 WORKDIR /work
 # Ansible ignores ansible.cfg in a world-writable directory unless it is named explicitly.
-ENV ANSIBLE_CONFIG=/work/ansible.cfg ANSIBLE_INVENTORY=/work/lab/inventory/hosts.yml ANSIBLE_FORCE_COLOR=1
+# PYTHONWARNINGS hides deprecation notes of libraries that Ansible uses.
+ENV PYTHONWARNINGS=ignore ANSIBLE_CONFIG=/work/ansible.cfg ANSIBLE_INVENTORY=/work/lab/inventory/hosts.yml ANSIBLE_FORCE_COLOR=1
 CMD ["sleep", "infinity"]
