@@ -1,0 +1,23 @@
+---
+- name: Provide the release file
+  ansible.builtin.include_tasks: download.yml
+
+- name: Activate the release file
+  ansible.builtin.copy:
+    src: "{{ zammad_dir }}/releases/{{ zammad_stack_release }}.yml"
+    dest: "{{ zammad_dir }}/docker-compose.yml"
+    remote_src: true
+    mode: "0600"
+
+- name: Write the environment file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ zammad_dir }}/.env"
+    mode: "0600"
+  no_log: true
+
+- name: Write the Compose override
+  ansible.builtin.template:
+    src: docker-compose.override.yml.j2
+    dest: "{{ zammad_dir }}/docker-compose.override.yml"
+    mode: "0600"

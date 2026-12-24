@@ -1,0 +1,18 @@
+---
+# Creates an administrator with a random password and a demo ticket with an attachment.
+- name: Create demo data
+  hosts: "{{ target | default('zammad_live') }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Create a ticket
+      ansible.builtin.command:
+        cmd: docker compose exec -T zammad-railsserver bundle exec rails r -
+        chdir: /opt/zammad
+        stdin: "{{ lookup('ansible.builtin.file', 'seed.rb') }}"
+      register: seed
+      changed_when: true
+
+    - name: Show the login and the ticket
+      ansible.builtin.debug:
+        msg: "{{ seed.stdout_lines }}"

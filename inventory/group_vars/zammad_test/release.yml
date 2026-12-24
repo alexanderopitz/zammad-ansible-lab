@@ -1,0 +1,5 @@
+---
+# Desired release. Maintained by the update pipeline (scripts/release.py).
+# zammad_release is a tag of https://github.com/zammad/zammad-docker-compose
+zammad_release: v17.7.2
+zammad_release_sha256: e6a403b2c4faa4f333c3ed7a97179c155bbf565d4bf1d35dcee9e667ac84fbba

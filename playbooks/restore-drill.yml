@@ -1,0 +1,47 @@
+---
+# Restores the newest live backup on the test host, in an isolated stack that is
+# deleted afterwards. Neither the live nor the test installation is changed.
+#   ansible-playbook playbooks/restore-drill.yml
+# Add -e drill_from=offsite to use the offsite copy. The live server is not contacted then.
+# Add -e restore_drill_update_to=vX.Y.Z -e restore_drill_update_to_sha256=... to
+# rehearse an update with that data.
+- name: Select the backup
+  hosts: "{{ drill_source | default('zammad_live') }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Find the backup
+      when: drill_from | default('host') == 'host'
+      ansible.builtin.include_role:
+        name: zammad
+        tasks_from: find_backup.yml
+        public: true
+      vars:
+        zammad_requested_backup: "{{ backup_id | default('latest') }}"
+
+    # An old backup means that the nightly timer no longer works.
+    - name: Check the age of the newest backup
+      ansible.builtin.assert:
+        that: (now(utc=true).replace(tzinfo=None) - (zammad_found_backup | to_datetime('%Y%m%dT%H%M%SZ'))).total_seconds() < 26 * 3600
+        fail_msg: "The newest backup {{ zammad_found_backup }} is older than 26 hours. Check zammad-backup.timer."
+        quiet: true
+      when:
+        - drill_from | default('host') == 'host'
+        - backup_id is not defined
+
+- name: Run the restore drill
+  hosts: "{{ drill_target | default('zammad_test') }}"
+  become: true
+  gather_facts: false
+  roles:
+    - role: restore_drill
+      restore_drill_source_host: "{{ groups[drill_source | default('zammad_live')] | first }}"
+      restore_drill_from: "{{ drill_from | default('host') }}"
+      restore_drill_backup_id: "{{ backup_id | default('latest') }}"
+      restore_drill_offsite_env: >-
+        {{ hostvars[restore_drill_source_host].zammad_offsite_env | default({}) | combine({
+             'RESTIC_REPOSITORY': hostvars[restore_drill_source_host].zammad_offsite_repository | default(''),
+             'RESTIC_PASSWORD': hostvars[restore_drill_source_host].zammad_offsite_password | default('')}) }}
+      restore_drill_source_dir: >-
+        {{ hostvars[restore_drill_source_host].zammad_backup_dir | default('/var/backups/zammad')
+        }}/{{ hostvars[restore_drill_source_host].zammad_found_backup }}

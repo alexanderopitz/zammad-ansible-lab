@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Creates one self-contained backup directory and prints its ID on the last line.
+set -Eeuo pipefail
+umask 077
+
+BACKUP_DIR={{ zammad_backup_dir | quote }}
+KEEP_DAYS={{ zammad_backup_keep_days | int }}
+KEEP_MIN={{ zammad_backup_keep_min | int }}
+
+cd {{ zammad_dir | quote }}
+exec 9>/run/lock/zammad-backup.lock
+flock -w 900 9
+
+release="$(cat .deployed-release)"
+id="$(date -u +%Y%m%dT%H%M%SZ)"
+partial="$BACKUP_DIR/.partial-$id"
+trap 'rm -rf -- "$partial"' EXIT
+mkdir "$partial"
+
+# Counts from before and after the dump give the range a restore must fall into.
+before="$(/usr/local/sbin/zammad-counts)"
+timeout {{ zammad_backup_timeout }} docker compose run --rm -T \
+  -e BACKUP_ONCE=true -e "BACKUP_DIR=/var/tmp/zammad/.partial-$id" \
+  zammad-backup </dev/null
+after="$(/usr/local/sbin/zammad-counts)"
+
+compose_sha256="$(sha256sum docker-compose.yml | cut -d' ' -f1)"
+(
+  cd "$partial"
+  gzip --test ./*_zammad_db.psql.gz ./*_zammad_files.tar.gz
+  printf '{"id":"%s","release":"%s","compose_sha256":"%s","counts_before":%s,"counts_after":%s}\n' \
+    "$id" "$release" "$compose_sha256" "$before" "$after" > manifest.json
+  sha256sum ./*.gz manifest.json > SHA256SUMS
+)
+# The rename makes the backup visible only once it is complete.
+sync -f "$partial"
+mv -- "$partial" "$BACKUP_DIR/$id"
+
+# Retention: backup names sort by time, so skip the newest ones and check the rest.
+find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*Z' -printf '%f\n' | sort -r |
+  tail -n "+$((KEEP_MIN + 1))" | while read -r old; do
+    find "$BACKUP_DIR/$old" -maxdepth 0 -mtime "+$((KEEP_DAYS - 1))" -exec rm -rf -- {} +
+  done
+
+echo "$id"

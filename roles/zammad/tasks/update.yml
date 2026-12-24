@@ -1,0 +1,152 @@
+---
+# Everything that can fail harmlessly happens before the downtime starts.
+- name: Provide the new release file
+  ansible.builtin.include_tasks: download.yml
+  vars:
+    zammad_stack_release: "{{ zammad_release }}"
+    zammad_stack_sha256: "{{ zammad_release_sha256 }}"
+
+- name: Read the PostgreSQL major versions
+  ansible.builtin.command:
+    cmd: grep -oP 'POSTGRES_VERSION:-\K[0-9]+' {{ item }}
+    chdir: "{{ zammad_dir }}"
+  loop: [docker-compose.yml, "releases/{{ zammad_release }}.yml"]
+  register: zammad_postgres_major
+  changed_when: false
+
+- name: Refuse an automatic PostgreSQL major upgrade
+  ansible.builtin.assert:
+    that: zammad_postgres_major.results | map(attribute='stdout') | unique | length == 1
+    fail_msg: >-
+      {{ zammad_release }} changes the PostgreSQL major version
+      ({{ zammad_postgres_major.results | map(attribute='stdout') | join(' to ') }}).
+      The data volume needs a manual migration, see docs/operations.md.
+    quiet: true
+
+- name: Pull the new images
+  ansible.builtin.command:
+    cmd: >-
+      docker compose --project-directory . -f releases/{{ zammad_release }}.yml
+      -f docker-compose.override.yml pull --quiet
+    chdir: "{{ zammad_dir }}"
+  register: zammad_pull
+  changed_when: true
+  retries: 3
+  delay: 15
+  until: zammad_pull is succeeded
+
+- name: List the images of the old release
+  ansible.builtin.command:
+    cmd: docker compose config --images
+    chdir: "{{ zammad_dir }}"
+  register: zammad_images_old
+  changed_when: false
+
+# The application stops first. Otherwise a rollback would lose every ticket that
+# was created between the backup and the update.
+- name: Back up while the application is stopped
+  block:
+    - name: Stop the application
+      ansible.builtin.command:
+        cmd: docker compose stop zammad-nginx zammad-scheduler zammad-websocket zammad-railsserver
+        chdir: "{{ zammad_dir }}"
+      changed_when: true
+
+    - name: Back up before the update
+      ansible.builtin.include_tasks: backup.yml
+  rescue:
+    - name: Start the application again
+      ansible.builtin.include_tasks: start.yml
+
+    - name: Stop the update
+      ansible.builtin.fail:
+        msg: The backup failed, so the update was not started. {{ zammad_deployed_release }} is running again.
+
+- name: Mark the update as started
+  ansible.builtin.copy:
+    content: "{{ zammad_backup_id }}\n"
+    dest: "{{ zammad_dir }}/.update-in-progress"
+    mode: "0600"
+
+- name: Update with rollback
+  block:
+    - name: Count the records before the update
+      ansible.builtin.command:
+        cmd: /usr/local/sbin/zammad-counts
+      register: zammad_counts_old
+      changed_when: false
+
+    - name: Write the new stack files
+      ansible.builtin.include_tasks: stack_files.yml
+      vars:
+        zammad_stack_release: "{{ zammad_release }}"
+        zammad_stack_sha256: "{{ zammad_release_sha256 }}"
+
+    - name: Start the new release
+      ansible.builtin.include_tasks: start.yml
+
+    - name: Test the new release
+      ansible.builtin.include_tasks: smoke_test.yml
+
+    - name: Count the records after the update
+      ansible.builtin.command:
+        cmd: /usr/local/sbin/zammad-counts
+      register: zammad_counts_new
+      changed_when: false
+
+    - name: Check that no tickets or articles were lost
+      ansible.builtin.assert:
+        that:
+          - (zammad_counts_new.stdout | from_json).tickets >= (zammad_counts_old.stdout | from_json).tickets
+          - (zammad_counts_new.stdout | from_json).articles >= (zammad_counts_old.stdout | from_json).articles
+        fail_msg: "Before: {{ zammad_counts_old.stdout }} After: {{ zammad_counts_new.stdout }}"
+        quiet: true
+
+    - name: Run the acceptance command
+      ansible.builtin.shell: # noqa: command-instead-of-shell
+        cmd: "{{ zammad_acceptance_command }}"
+        chdir: "{{ zammad_dir }}"
+      changed_when: false
+      when: zammad_acceptance_command | length > 0
+  rescue:
+    - name: Remember what failed
+      ansible.builtin.set_fact:
+        zammad_update_error: "{{ ansible_failed_task.name | default('unknown task') }}"
+
+    - name: Roll back
+      ansible.builtin.include_tasks: restore.yml
+      vars:
+        zammad_restore_id: "{{ zammad_backup_id }}"
+
+    - name: Report the rollback
+      ansible.builtin.fail:
+        msg: >-
+          The update to {{ zammad_release }} failed at "{{ zammad_update_error }}".
+          Rolled back to {{ zammad_deployed_release }} with backup {{ zammad_backup_id }}.
+
+- name: Record the installed release
+  ansible.builtin.copy:
+    content: "{{ zammad_release }}\n"
+    dest: "{{ zammad_dir }}/.deployed-release"
+    mode: "0644"
+
+- name: Mark the update as finished
+  ansible.builtin.file:
+    path: "{{ zammad_dir }}/.update-in-progress"
+    state: absent
+
+- name: List the images of the new release
+  ansible.builtin.command:
+    cmd: docker compose config --images
+    chdir: "{{ zammad_dir }}"
+  register: zammad_images_new
+  changed_when: false
+
+# Docker refuses to delete an image that another container still uses.
+- name: Remove images that are no longer needed
+  ansible.builtin.command:
+    cmd: docker image rm {{ item }}
+  loop: "{{ zammad_images_old.stdout_lines | unique | difference(zammad_images_new.stdout_lines) }}"
+  register: zammad_image_rm
+  changed_when: zammad_image_rm.rc == 0
+  failed_when: false

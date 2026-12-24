@@ -1,0 +1,151 @@
+name: Update
+
+# Finds a new Zammad release and promotes it: test, rehearsal with live data, live.
+on:
+  schedule:
+    - cron: "17 1 * * 1-4" # Monday to Thursday, 01:17 UTC
+  workflow_dispatch:
+    inputs:
+      min_age_days:
+        description: Minimum age of a release in days
+        type: number
+        default: 2
+
+permissions:
+  contents: read
+
+# Never run two operations at once, and never cancel one halfway through.
+concurrency:
+  group: zammad-operations
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # Deployments stay off until you set the repository variable DEPLOY_ENABLED to true.
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      sha256: ${{ steps.plan.outputs.sha256 }}
+      update_test: ${{ steps.plan.outputs.update_test }}
+      update_live: ${{ steps.plan.outputs.update_live }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      - id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MIN_AGE_DAYS: ${{ inputs.min_age_days || 2 }}
+        run: |
+          python3 scripts/release.py plan --min-age-days "$MIN_AGE_DAYS" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.update_test == 'true'
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    environment: test
+    permissions:
+      contents: write # records the deployed release
+    env:
+      RELEASE: ${{ needs.plan.outputs.release }}
+      SHA256: ${{ needs.plan.outputs.sha256 }}
+      ZAMMAD_SSH_USER: ${{ secrets.ZAMMAD_SSH_USER }}
+      ZAMMAD_TEST_HOST: ${{ secrets.ZAMMAD_TEST_HOST }}
+      ZAMMAD_TEST_FQDN: ${{ secrets.ZAMMAD_TEST_FQDN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: ./.github/actions/setup-ansible
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - name: Update test
+        id: deploy
+        run: |
+          ansible-playbook playbooks/deploy.yml -e target=zammad_test \
+            -e "zammad_release=$RELEASE" -e "zammad_release_sha256=$SHA256"
+      - name: Record the release
+        run: |
+          python3 scripts/release.py set test "$RELEASE" "$SHA256"
+          bash scripts/commit-state.sh "test: deploy $RELEASE"
+      - name: Block the release after a failure
+        if: failure() && steps.deploy.outcome == 'failure'
+        run: |
+          python3 scripts/release.py block "$RELEASE"
+          bash scripts/commit-state.sh "test: block $RELEASE after a failed deployment"
+
+  # Restores the newest live backup next to the test system and updates that copy.
+  rehearse:
+    needs: [plan, test]
+    if: >-
+      !cancelled() && needs.plan.outputs.update_live == 'true' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped')
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 180
+    environment: drill
+    env:
+      RELEASE: ${{ needs.plan.outputs.release }}
+      SHA256: ${{ needs.plan.outputs.sha256 }}
+      ZAMMAD_SSH_USER: ${{ secrets.ZAMMAD_SSH_USER }}
+      ZAMMAD_TEST_HOST: ${{ secrets.ZAMMAD_TEST_HOST }}
+      ZAMMAD_LIVE_HOST: ${{ secrets.ZAMMAD_LIVE_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ansible
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - name: Restore live data and rehearse the update
+        run: |
+          ansible-playbook playbooks/restore-drill.yml \
+            -e "restore_drill_update_to=$RELEASE" -e "restore_drill_update_to_sha256=$SHA256"
+
+  # Add required reviewers or a wait timer to the environment "live" for a manual gate.
+  live:
+    needs: [plan, rehearse]
+    if: "!cancelled() && needs.rehearse.result == 'success'"
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 180
+    environment: live
+    permissions:
+      contents: write # records the deployed release
+    env:
+      RELEASE: ${{ needs.plan.outputs.release }}
+      SHA256: ${{ needs.plan.outputs.sha256 }}
+      ZAMMAD_SSH_USER: ${{ secrets.ZAMMAD_SSH_USER }}
+      ZAMMAD_LIVE_HOST: ${{ secrets.ZAMMAD_LIVE_HOST }}
+      ZAMMAD_LIVE_FQDN: ${{ secrets.ZAMMAD_LIVE_FQDN }}
+      ZAMMAD_OFFSITE_REPOSITORY: ${{ secrets.ZAMMAD_OFFSITE_REPOSITORY }}
+      ZAMMAD_OFFSITE_PASSWORD: ${{ secrets.ZAMMAD_OFFSITE_PASSWORD }}
+      ZAMMAD_OFFSITE_ACCESS_KEY: ${{ secrets.ZAMMAD_OFFSITE_ACCESS_KEY }}
+      ZAMMAD_OFFSITE_SECRET_KEY: ${{ secrets.ZAMMAD_OFFSITE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: ./.github/actions/setup-ansible
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - name: Update live
+        id: deploy
+        run: |
+          ansible-playbook playbooks/deploy.yml -e target=zammad_live \
+            -e "zammad_release=$RELEASE" -e "zammad_release_sha256=$SHA256"
+      - name: Record the release
+        run: |
+          python3 scripts/release.py set live "$RELEASE" "$SHA256"
+          bash scripts/commit-state.sh "live: deploy $RELEASE"
+      - name: Block the release after a failure
+        if: failure() && steps.deploy.outcome == 'failure'
+        run: |
+          python3 scripts/release.py block "$RELEASE"
+          bash scripts/commit-state.sh "live: block $RELEASE after a failed deployment"

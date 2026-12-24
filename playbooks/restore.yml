@@ -1,0 +1,53 @@
+---
+# DESTRUCTIVE: replaces all data of the target with a backup.
+#   ansible-playbook playbooks/restore.yml -e target=zammad_live \
+#     -e backup_id=20260131T023000Z -e confirm=zammad-live
+# Add -e backup_from=offsite to download the backup first, for example on a new server.
+- name: Restore Zammad
+  hosts: "{{ target }}"
+  become: true
+  pre_tasks:
+    - name: Ask for an explicit confirmation
+      ansible.builtin.assert:
+        that:
+          - confirm | default('') == inventory_hostname
+          - backup_id | default('') | length > 0
+        fail_msg: >-
+          This replaces all data on {{ inventory_hostname }}. Set backup_id to a backup ID or
+          "latest", and add -e confirm={{ inventory_hostname }}.
+        quiet: true
+  roles:
+    - role: docker
+  tasks:
+    - name: Prepare the host
+      ansible.builtin.include_role:
+        name: zammad
+        tasks_from: prepare.yml
+
+    - name: Download the backup from the offsite repository
+      ansible.builtin.command:
+        cmd: "/usr/local/sbin/zammad-offsite fetch {{ backup_id | quote }}"
+      register: offsite_fetch
+      changed_when: true
+      when: backup_from | default('host') == 'offsite'
+
+    - name: Find the backup
+      ansible.builtin.include_role:
+        name: zammad
+        tasks_from: find_backup.yml
+      vars:
+        zammad_requested_backup: "{{ offsite_fetch.stdout_lines | last if backup_from | default('host') == 'offsite' else backup_id }}"
+
+    - name: Restore the backup
+      ansible.builtin.include_role:
+        name: zammad
+        tasks_from: restore.yml
+      vars:
+        zammad_restore_id: "{{ zammad_found_backup }}"
+
+    - name: Enable the backup timer
+      ansible.builtin.systemd_service:
+        name: zammad-backup.timer
+        state: started
+        enabled: true
+        daemon_reload: true

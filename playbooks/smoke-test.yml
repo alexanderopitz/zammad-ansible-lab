@@ -1,0 +1,12 @@
+---
+# Checks a running system without changing it.
+#   ansible-playbook playbooks/smoke-test.yml -e target=zammad_live
+- name: Test Zammad
+  hosts: "{{ target }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Test the stack
+      ansible.builtin.include_role:
+        name: zammad
+        tasks_from: smoke_test.yml

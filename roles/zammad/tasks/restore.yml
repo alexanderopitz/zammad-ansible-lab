@@ -1,0 +1,81 @@
+---
+# Replaces the running system with the backup zammad_restore_id, including the
+# release that created the backup. Also used for the rollback of a failed update.
+- name: Verify the backup checksums
+  ansible.builtin.command:
+    cmd: sha256sum --check --strict SHA256SUMS
+    chdir: "{{ zammad_backup_dir }}/{{ zammad_restore_id }}"
+  changed_when: false
+
+- name: Read the backup manifest
+  ansible.builtin.slurp:
+    src: "{{ zammad_backup_dir }}/{{ zammad_restore_id }}/manifest.json"
+  register: zammad_manifest_file
+
+- name: Parse the backup manifest
+  ansible.builtin.set_fact:
+    zammad_manifest: "{{ zammad_manifest_file.content | b64decode | from_json }}"
+
+- name: Mark the restore as started
+  ansible.builtin.copy:
+    content: "{{ zammad_restore_id }}\n"
+    dest: "{{ zammad_dir }}/.update-in-progress"
+    mode: "0600"
+
+- name: Write the stack files of the backed up release
+  ansible.builtin.include_tasks: stack_files.yml
+  vars:
+    zammad_stack_release: "{{ zammad_manifest.release }}"
+    zammad_stack_sha256: "{{ zammad_manifest.compose_sha256 }}"
+
+- name: Stop the stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ zammad_dir }}"
+    state: absent
+    remove_orphans: true
+
+# Both are derived data. The search index is rebuilt from the restored database, and
+# neither service is guaranteed to read files written by a newer version of itself.
+- name: Discard the search index and the Redis data
+  ansible.builtin.command:
+    cmd: docker volume rm --force {{ zammad_project }}_elasticsearch-data {{ zammad_project }}_redis-data
+  changed_when: true
+
+- name: Stage the backup
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      rm -rf restore
+      mkdir restore
+      cp -- {{ zammad_restore_id | quote }}/*.gz restore/
+    chdir: "{{ zammad_backup_dir }}"
+  changed_when: true
+
+- name: Restore the database and the files
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T zammad-backup
+    chdir: "{{ zammad_dir }}"
+  changed_when: true
+
+- name: Remove the staged copy
+  ansible.builtin.shell:
+    cmd: rm -rf -- restore restore_completed_*
+    chdir: "{{ zammad_backup_dir }}"
+  changed_when: true
+
+- name: Start the restored stack
+  ansible.builtin.include_tasks: start.yml
+
+- name: Test the restored stack
+  ansible.builtin.include_tasks: smoke_test.yml
+
+- name: Record the restored release
+  ansible.builtin.copy:
+    content: "{{ zammad_manifest.release }}\n"
+    dest: "{{ zammad_dir }}/.deployed-release"
+    mode: "0644"
+
+- name: Mark the restore as finished
+  ansible.builtin.file:
+    path: "{{ zammad_dir }}/.update-in-progress"
+    state: absent

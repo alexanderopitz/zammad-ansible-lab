@@ -1,0 +1,42 @@
+---
+# Only the web process runs. Without the scheduler no email is fetched or sent.
+- name: Run the database migrations
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T zammad-init
+    chdir: "{{ restore_drill_dir }}"
+  changed_when: true
+
+- name: Start Zammad and wait until it answers
+  ansible.builtin.command:
+    cmd: docker compose up --detach --wait --wait-timeout 600 zammad-railsserver
+    chdir: "{{ restore_drill_dir }}"
+  changed_when: true
+
+- name: Count the restored records
+  ansible.builtin.command:
+    cmd: "/usr/local/sbin/zammad-counts {{ restore_drill_dir }}"
+  register: restore_drill_counts_raw
+  changed_when: false
+
+- name: Parse the counts
+  ansible.builtin.set_fact:
+    restore_drill_counts: "{{ restore_drill_counts_raw.stdout | from_json }}"
+
+- name: Compare the counts with the manifest
+  ansible.builtin.assert:
+    that:
+      - restore_drill_counts[item] >= [restore_drill_manifest.counts_before[item], restore_drill_manifest.counts_after[item]] | min
+      - restore_drill_counts[item] <= [restore_drill_manifest.counts_before[item], restore_drill_manifest.counts_after[item]] | max
+    fail_msg: >-
+      {{ item }}: restored {{ restore_drill_counts[item] }}, expected
+      {{ restore_drill_manifest.counts_before[item] }} to {{ restore_drill_manifest.counts_after[item] }}
+    quiet: true
+  loop: [tickets, articles, users, attachments]
+
+- name: Check every attachment against its stored checksum
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T zammad-railsserver bundle exec rails r
+      "exit(Store::File.verify ? 0 : 1)"
+    chdir: "{{ restore_drill_dir }}"
+  changed_when: false

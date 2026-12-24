@@ -1,0 +1,79 @@
+---
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ zammad_dir }}"
+    - "{{ zammad_dir }}/releases"
+    - "{{ zammad_dir }}/secrets"
+    - "{{ zammad_backup_dir }}"
+
+# The passwords are created on the host and never leave it, so there is no secret
+# to store in Git. A database dump does not contain them: a restore works anywhere.
+- name: Generate database passwords once
+  ansible.builtin.shell:
+    cmd: "set -o pipefail; umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \\n' > {{ item }}"
+    chdir: "{{ zammad_dir }}/secrets"
+    creates: "{{ zammad_dir }}/secrets/{{ item }}"
+    executable: /bin/bash
+  loop: [postgres_password, postgres_superuser_password]
+
+- name: Read the database passwords
+  ansible.builtin.slurp:
+    src: "{{ zammad_dir }}/secrets/{{ item }}"
+  loop: [postgres_password, postgres_superuser_password]
+  register: zammad_secret_files
+  no_log: true
+
+- name: Keep the database passwords for the templates
+  ansible.builtin.set_fact:
+    zammad_secret_values: >-
+      {{ dict(zammad_secret_files.results | map(attribute='item')
+         | zip(zammad_secret_files.results | map(attribute='content') | map('b64decode'))) }}
+  no_log: true
+
+- name: Install the helper scripts
+  ansible.builtin.template:
+    src: "{{ item }}.sh.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [zammad-counts, zammad-backup]
+
+- name: Install the backup units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [zammad-backup.service, zammad-backup.timer]
+  notify: Reload systemd
+
+- name: Configure the offsite copy
+  ansible.builtin.include_tasks: offsite.yml
+
+- name: Look for an interrupted update
+  ansible.builtin.stat:
+    path: "{{ zammad_dir }}/.update-in-progress"
+  register: zammad_update_marker
+
+- name: Look for an installed release
+  ansible.builtin.stat:
+    path: "{{ zammad_dir }}/.deployed-release"
+  register: zammad_deployed_release_stat
+
+- name: Read the installed release
+  ansible.builtin.slurp:
+    src: "{{ zammad_dir }}/.deployed-release"
+  register: zammad_deployed_release_file
+  when: zammad_deployed_release_stat.stat.exists
+
+- name: Remember the installed release
+  ansible.builtin.set_fact:
+    zammad_deployed_release: "{{ (zammad_deployed_release_file.content | default('') | b64decode).strip() }}"

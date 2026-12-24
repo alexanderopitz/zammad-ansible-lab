@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+---
+services:
+  # Backups are started by the systemd timer and by Ansible, not by a container loop.
+  zammad-backup:
+    profiles: [manual]
+{% if not zammad_elasticsearch_enabled | bool %}
+  zammad-elasticsearch:
+    profiles: [disabled]
+{% endif %}
+
+volumes:
+  zammad-backup:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: {{ zammad_backup_dir }}

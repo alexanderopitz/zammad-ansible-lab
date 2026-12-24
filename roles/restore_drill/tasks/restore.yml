@@ -1,0 +1,63 @@
+---
+- name: Start the clock
+  ansible.builtin.set_fact:
+    restore_drill_started: "{{ now(utc=true).timestamp() | int }}"
+    restore_drill_password: >-
+      {{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}
+  no_log: true
+
+- name: Create the directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ restore_drill_dir }}"
+    - "{{ restore_drill_dir }}/backup"
+    - "{{ restore_drill_dir }}/backup/restore"
+
+- name: Get the backup
+  ansible.builtin.include_tasks: "fetch_{{ restore_drill_from }}.yml"
+
+- name: Verify the checksums after the transfer
+  ansible.builtin.command:
+    cmd: sha256sum --check --strict SHA256SUMS
+    chdir: "{{ restore_drill_dir }}/backup/restore"
+  changed_when: false
+
+- name: Read the manifest
+  ansible.builtin.slurp:
+    src: "{{ restore_drill_dir }}/backup/restore/manifest.json"
+  register: restore_drill_manifest_file
+
+- name: Parse the manifest
+  ansible.builtin.set_fact:
+    restore_drill_manifest: "{{ restore_drill_manifest_file.content | b64decode | from_json }}"
+
+- name: Download the release that created the backup
+  ansible.builtin.get_url:
+    url: "{{ restore_drill_compose_url | replace('{release}', restore_drill_manifest.release) }}"
+    dest: "{{ restore_drill_dir }}/docker-compose.yml"
+    checksum: "sha256:{{ restore_drill_manifest.compose_sha256 }}"
+    mode: "0600"
+
+- name: Write the environment file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ restore_drill_dir }}/.env"
+    mode: "0600"
+  no_log: true
+
+- name: Write the Compose override
+  ansible.builtin.template:
+    src: docker-compose.override.yml.j2
+    dest: "{{ restore_drill_dir }}/docker-compose.override.yml"
+    mode: "0600"
+
+- name: Restore the database and the files
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T zammad-backup
+    chdir: "{{ restore_drill_dir }}"
+  changed_when: true

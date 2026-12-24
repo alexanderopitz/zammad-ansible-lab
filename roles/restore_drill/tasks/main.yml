@@ -1,0 +1,21 @@
+---
+- name: Remove leftovers of an earlier drill
+  ansible.builtin.include_tasks: cleanup.yml
+
+- name: Restore the backup and check it
+  block:
+    - name: Restore the backup
+      ansible.builtin.include_tasks: restore.yml
+
+    - name: Check the restored data
+      ansible.builtin.include_tasks: verify.yml
+
+    - name: Rehearse the update
+      ansible.builtin.include_tasks: rehearse.yml
+      when: restore_drill_update_to | length > 0
+
+    - name: Write the report
+      ansible.builtin.include_tasks: report.yml
+  always:
+    - name: Remove the drill stack and its data
+      ansible.builtin.include_tasks: cleanup.yml

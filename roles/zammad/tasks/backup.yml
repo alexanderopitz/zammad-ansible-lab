@@ -1,0 +1,14 @@
+---
+- name: Create a backup
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/zammad-backup
+  register: zammad_backup
+  changed_when: true
+
+- name: Remember the backup ID
+  ansible.builtin.set_fact:
+    zammad_backup_id: "{{ zammad_backup.stdout_lines | last }}"
+
+- name: Show the backup ID
+  ansible.builtin.debug:
+    msg: "Backup {{ zammad_backup_id }}"

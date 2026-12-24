@@ -1,0 +1,28 @@
+# Secrets and machine-specific settings: never commit these
+.env
+*.pem
+*.key
+id_*
+.vault-pass*
+vault.yml
+*.local.yml
+
+# Backups and reports can contain customer data
+backups/
+artifacts/
+*.psql.gz
+*.tar.gz
+
+# Tooling
+.ansible/
+.venv/
+__pycache__/
+*.retry
+collections/ansible_collections/
+
+# Editors and OS
+.idea/
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db

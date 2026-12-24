@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Zammad backup
+Requires=docker.service
+After=docker.service
+StartLimitIntervalSec=6h
+StartLimitBurst=3
+{% if zammad_offsite_enabled | bool %}
+OnSuccess=zammad-offsite.service
+{% endif %}
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zammad-backup
+TimeoutStartSec=infinity
+Restart=on-failure
+RestartSec=10min

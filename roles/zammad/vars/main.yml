@@ -1,0 +1,8 @@
+---
+zammad_local_url: "http://{{ '127.0.0.1' if zammad_bind_address == '0.0.0.0' else zammad_bind_address }}:{{ zammad_port }}"
+zammad_health_issues: >-
+  {{ zammad_health.json.issues | default(['no answer from the health check']) | difference(zammad_health_ignored) }}
+zammad_expected_services: >-
+  {{ ['zammad-memcached', 'zammad-nginx', 'zammad-postgresql', 'zammad-railsserver', 'zammad-redis',
+      'zammad-scheduler', 'zammad-websocket']
+     + (['zammad-elasticsearch'] if zammad_elasticsearch_enabled | bool else []) }}

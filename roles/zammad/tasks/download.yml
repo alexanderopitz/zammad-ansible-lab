@@ -1,0 +1,12 @@
+---
+# Each release is kept, so a rollback does not depend on GitHub being reachable.
+- name: Download the release {{ zammad_stack_release }}
+  ansible.builtin.get_url:
+    url: "{{ zammad_compose_url | replace('{release}', zammad_stack_release) }}"
+    dest: "{{ zammad_dir }}/releases/{{ zammad_stack_release }}.yml"
+    checksum: "sha256:{{ zammad_stack_sha256 }}"
+    mode: "0600"
+  register: zammad_download
+  retries: 3
+  delay: 5
+  until: zammad_download is succeeded

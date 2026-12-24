@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Schedule for the Zammad backup
+
+[Timer]
+OnCalendar={{ zammad_backup_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

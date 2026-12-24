@@ -1,0 +1,19 @@
+---
+# Creates a backup now. A systemd timer creates one every night as well.
+#   ansible-playbook playbooks/backup.yml -e target=zammad_live
+- name: Back up Zammad
+  hosts: "{{ target }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Create a backup
+      ansible.builtin.include_role:
+        name: zammad
+        tasks_from: backup.yml
+        public: true
+
+    - name: Upload the backup
+      ansible.builtin.command:
+        cmd: /usr/local/sbin/zammad-offsite push
+      changed_when: true
+      when: zammad_offsite_enabled | bool

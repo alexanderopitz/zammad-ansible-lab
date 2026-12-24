@@ -1,0 +1,44 @@
+name: Deploy
+
+# Applies the state in Git to one environment: first installation and configuration changes.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        type: choice
+        options: [test, live]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zammad-operations
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    environment: ${{ inputs.environment }}
+    env:
+      TARGET: zammad_${{ inputs.environment }}
+      ZAMMAD_SSH_USER: ${{ secrets.ZAMMAD_SSH_USER }}
+      ZAMMAD_TEST_HOST: ${{ secrets.ZAMMAD_TEST_HOST }}
+      ZAMMAD_TEST_FQDN: ${{ secrets.ZAMMAD_TEST_FQDN }}
+      ZAMMAD_LIVE_HOST: ${{ secrets.ZAMMAD_LIVE_HOST }}
+      ZAMMAD_LIVE_FQDN: ${{ secrets.ZAMMAD_LIVE_FQDN }}
+      ZAMMAD_OFFSITE_REPOSITORY: ${{ secrets.ZAMMAD_OFFSITE_REPOSITORY }}
+      ZAMMAD_OFFSITE_PASSWORD: ${{ secrets.ZAMMAD_OFFSITE_PASSWORD }}
+      ZAMMAD_OFFSITE_ACCESS_KEY: ${{ secrets.ZAMMAD_OFFSITE_ACCESS_KEY }}
+      ZAMMAD_OFFSITE_SECRET_KEY: ${{ secrets.ZAMMAD_OFFSITE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ansible
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - run: ansible-playbook playbooks/deploy.yml -e "target=$TARGET"

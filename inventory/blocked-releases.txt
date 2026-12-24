@@ -1,0 +1,2 @@
+# Releases the update pipeline must skip, one per line.
+# The pipeline adds a release whose deployment failed. Delete the line to retry it.

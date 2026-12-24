@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Copies backups to the encrypted offsite repository and back.
+#   zammad-offsite init              create the repository if it does not exist
+#   zammad-offsite push              upload the newest local backup
+#   zammad-offsite fetch ID|latest   download a backup, prints its ID on the last line
+set -Eeuo pipefail
+umask 077
+
+BACKUP_DIR={{ zammad_backup_dir | quote }}
+HOST={{ inventory_hostname | quote }}
+
+export HOME=/root
+set -a
+# shellcheck source=/dev/null
+. {{ zammad_dir | quote }}/offsite.env
+set +a
+
+exec 8>/run/lock/zammad-offsite.lock
+flock -w 3600 8
+
+newest_offsite() {
+  restic snapshots --no-lock --json --host "$HOST" --tag zammad | python3 -c '
+import json, re, sys
+ids = [t for s in json.load(sys.stdin) or [] for t in s["tags"] if re.fullmatch(r"\d{8}T\d{6}Z", t)]
+print(max(ids, default=""))'
+}
+
+case "${1:-}" in
+  init)
+    if ! restic cat config --no-lock >/dev/null 2>&1; then
+      # Fails if the repository exists but the password is wrong.
+      restic init
+    fi
+    ;;
+  push)
+    id="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*Z' -printf '%f\n' | sort | tail -n 1)"
+    [ -n "$id" ] || { echo "No local backup found" >&2; exit 1; }
+    cd "$BACKUP_DIR"
+    restic unlock # removes stale locks only
+    if [ "$(newest_offsite)" = "$id" ]; then
+      echo "$id is already stored offsite"
+    else
+      restic backup --quiet --host "$HOST" --tag zammad --tag "$id" "$id"
+      echo "Uploaded $id"
+    fi
+{% if zammad_offsite_prune | bool %}
+    restic forget --quiet --prune --host "$HOST" --tag zammad --group-by host \
+      --keep-daily {{ zammad_offsite_keep_daily | int }} --keep-weekly {{ zammad_offsite_keep_weekly | int }} --keep-monthly {{ zammad_offsite_keep_monthly | int }}
+{% endif %}
+    ;;
+  fetch)
+    id="${2:?Usage: zammad-offsite fetch ID|latest}"
+    if [ "$id" = latest ]; then id="$(newest_offsite)"; fi
+    [[ "$id" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "No such offsite backup" >&2; exit 1; }
+    if [ ! -d "$BACKUP_DIR/$id" ]; then
+      partial="$BACKUP_DIR/.partial-offsite-$id"
+      trap 'rm -rf -- "$partial"' EXIT
+      rm -rf -- "$partial"
+      restic restore latest --no-lock --host "$HOST" --tag "zammad,$id" --target "$partial" >&2
+      # A fresh modification time keeps the retention from deleting it at once.
+      touch "$partial/$id"
+      mv -- "$partial/$id" "$BACKUP_DIR/$id"
+    fi
+    echo "$id"
+    ;;
+  *)
+    sed -n '3,6s/^# \{0,1\}//p' "$0"
+    exit 2
+    ;;
+esac

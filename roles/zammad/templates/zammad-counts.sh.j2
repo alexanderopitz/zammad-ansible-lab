@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Prints the number of records per type as one line of JSON.
+# Usage: zammad-counts [compose project directory]
+set -euo pipefail
+cd "${1:-{{ zammad_dir }}}"
+docker compose exec -T zammad-postgresql sh -c \
+  'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$ZAMMAD_DB"' <<'SQL'
+SELECT json_build_object(
+  'tickets', (SELECT count(*) FROM tickets),
+  'articles', (SELECT count(*) FROM ticket_articles),
+  'users', (SELECT count(*) FROM users),
+  'attachments', (SELECT count(*) FROM stores));
+SQL

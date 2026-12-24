@@ -1,0 +1,20 @@
+---
+# Resolves zammad_requested_backup ("latest" or an ID) to zammad_found_backup.
+- name: List the backups
+  ansible.builtin.find:
+    paths: "{{ zammad_backup_dir }}"
+    patterns: "20*Z"
+    file_type: directory
+  register: zammad_backups
+
+- name: Select the backup
+  ansible.builtin.set_fact:
+    zammad_found_backup: >-
+      {{ (zammad_backups.files | map(attribute='path') | map('basename') | sort | last | default(''))
+         if zammad_requested_backup == 'latest' else zammad_requested_backup }}
+
+- name: Check that the backup exists
+  ansible.builtin.assert:
+    that: zammad_found_backup in (zammad_backups.files | map(attribute='path') | map('basename'))
+    fail_msg: "Backup '{{ zammad_requested_backup }}' not found in {{ zammad_backup_dir }}."
+    quiet: true

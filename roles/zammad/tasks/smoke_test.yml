@@ -1,0 +1,46 @@
+---
+- name: Wait for the web interface
+  ansible.builtin.uri:
+    url: "{{ zammad_local_url }}/"
+  register: zammad_web
+  retries: "{{ (zammad_startup_timeout / 5) | int }}"
+  delay: 5
+  until: zammad_web.status == 200
+
+- name: List running services
+  ansible.builtin.command:
+    cmd: docker compose ps --services --status running
+    chdir: "{{ zammad_dir }}"
+  register: zammad_running
+  changed_when: false
+
+- name: Check that every service is running
+  ansible.builtin.assert:
+    that: zammad_expected_services | difference(zammad_running.stdout_lines) | length == 0
+    fail_msg: "Not running: {{ zammad_expected_services | difference(zammad_running.stdout_lines) | join(', ') }}"
+    quiet: true
+
+- name: Read the monitoring token
+  ansible.builtin.command:
+    cmd: docker compose exec -T zammad-railsserver bundle exec rails r "puts Setting.get('monitoring_token')"
+    chdir: "{{ zammad_dir }}"
+  register: zammad_monitoring_token
+  changed_when: false
+  no_log: true
+
+# The scheduler reports in a while after its start, hence the retries.
+- name: Ask Zammad for its health
+  ansible.builtin.uri:
+    url: "{{ zammad_local_url }}/api/v1/monitoring/health_check?token={{ zammad_monitoring_token.stdout_lines | last }}"
+  register: zammad_health
+  retries: 12
+  delay: 10
+  until: zammad_health_issues | length == 0
+  failed_when: false
+  no_log: true
+
+- name: Evaluate the health check
+  ansible.builtin.assert:
+    that: zammad_health_issues | length == 0 or not zammad_health_strict | bool
+    fail_msg: "Zammad reports: {{ zammad_health_issues | join('; ') }}"
+    success_msg: "Zammad reports: {{ zammad_health_issues | join('; ') | default('healthy', true) }}"

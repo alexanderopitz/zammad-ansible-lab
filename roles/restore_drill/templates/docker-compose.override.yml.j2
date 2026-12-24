@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+---
+services:
+  zammad-backup:
+    profiles: [manual]
+  zammad-nginx:
+    ports: !reset []
+
+# The copy holds real tickets and mailbox credentials. It must not reach the
+# outside world, and the outside world must not reach it.
+networks:
+  default:
+    internal: true
+
+volumes:
+  zammad-backup:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: {{ restore_drill_dir }}/backup

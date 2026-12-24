@@ -1,0 +1,9 @@
+---
+# Installs Zammad, applies configuration changes, or updates to the release in Git.
+#   ansible-playbook playbooks/deploy.yml -e target=zammad_test
+- name: Deploy Zammad
+  hosts: "{{ target }}"
+  become: true
+  roles:
+    - role: docker
+    - role: zammad

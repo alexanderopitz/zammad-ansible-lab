@@ -1,0 +1,58 @@
+---
+# --- Release (set per environment in group_vars/*/release.yml) ---------------
+# zammad_release: v0.0.0
+# zammad_release_sha256: checksum of docker-compose.yml in that release
+zammad_compose_url: https://raw.githubusercontent.com/zammad/zammad-docker-compose/{release}/docker-compose.yml
+
+# --- Paths -------------------------------------------------------------------
+zammad_dir: /opt/zammad
+zammad_backup_dir: /var/backups/zammad
+zammad_project: zammad
+
+# --- Web access --------------------------------------------------------------
+zammad_fqdn: zammad.example.com
+# Scheme the browser uses. Terminate TLS in a reverse proxy in front of Zammad.
+zammad_scheme: https
+# Loopback only by default. Ports published by Docker bypass ufw rules.
+zammad_bind_address: 127.0.0.1
+zammad_port: 8080
+zammad_timezone: Etc/UTC
+
+# --- Search ------------------------------------------------------------------
+zammad_elasticsearch_enabled: true
+zammad_elasticsearch_java_opts: -Xms1g -Xmx1g
+
+# Additional variables for the .env file, for example {POSTGRES_WORK_MEM: 10MB}
+zammad_extra_env: {}
+
+# --- Backup ------------------------------------------------------------------
+zammad_backup_schedule: "*-*-* 02:30:00"
+zammad_backup_keep_days: 14
+# Old backups are only deleted while at least this many newer ones exist.
+zammad_backup_keep_min: 3
+zammad_backup_timeout: 2h
+
+# --- Offsite copy (restic, encrypted on this server) --------------------------
+zammad_offsite_enabled: false
+zammad_offsite_repository: ""
+# Keep a copy of the password outside of this server. It is needed for every restore.
+zammad_offsite_password: ""
+# Credentials of the storage, for example AWS_ACCESS_KEY_ID. Empty values are skipped.
+zammad_offsite_env: {}
+# Set to false for append-only storage, and delete old snapshots from another machine.
+zammad_offsite_prune: true
+zammad_offsite_keep_daily: 14
+zammad_offsite_keep_weekly: 8
+zammad_offsite_keep_monthly: 6
+
+# --- Checks ------------------------------------------------------------------
+# Seconds to wait for the web interface, including database migrations.
+zammad_startup_timeout: 1200
+# true: failing Zammad health checks fail the smoke test. false: only report.
+zammad_health_strict: true
+# A new system has no administrator yet, which is not a failure.
+zammad_health_ignored:
+  - The system setup is not completed.
+# Optional shell command that runs on the host after an update.
+# A non-zero exit code triggers the rollback.
+zammad_acceptance_command: ""

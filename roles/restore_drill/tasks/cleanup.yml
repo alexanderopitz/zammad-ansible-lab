@@ -1,0 +1,17 @@
+---
+- name: Look for a drill stack
+  ansible.builtin.stat:
+    path: "{{ restore_drill_dir }}/docker-compose.yml"
+  register: restore_drill_stack
+
+- name: Remove containers, networks and volumes
+  ansible.builtin.command:
+    cmd: docker compose down --volumes --remove-orphans --timeout 5
+    chdir: "{{ restore_drill_dir }}"
+  changed_when: true
+  when: restore_drill_stack.stat.exists
+
+- name: Remove the files
+  ansible.builtin.file:
+    path: "{{ restore_drill_dir }}"
+    state: absent

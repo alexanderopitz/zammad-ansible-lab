@@ -1,0 +1,32 @@
+---
+- name: Create the report directory
+  ansible.builtin.file:
+    path: "{{ restore_drill_report | dirname }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  become: false
+
+- name: Save the report
+  ansible.builtin.copy:
+    content: "{{ restore_drill_result | to_nice_json }}\n"
+    dest: "{{ restore_drill_report }}"
+    mode: "0644"
+  vars:
+    restore_drill_finished: "{{ now(utc=true).timestamp() | int }}"
+    restore_drill_result:
+      result: passed
+      source: "{{ restore_drill_from }}"
+      backup: "{{ restore_drill_manifest.id }}"
+      release: "{{ restore_drill_manifest.release }}"
+      rehearsed_update_to: "{{ restore_drill_update_to }}"
+      restore_seconds: "{{ (restore_drill_restored | default(restore_drill_finished) | int) - (restore_drill_started | int) }}"
+      counts: "{{ restore_drill_counts }}"
+  delegate_to: localhost
+  become: false
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: >-
+      Backup {{ restore_drill_manifest.id }} was restored and verified
+      ({{ restore_drill_counts.tickets }} tickets, {{ restore_drill_counts.attachments }} attachments).

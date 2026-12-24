@@ -1,0 +1,57 @@
+---
+name: zammad-as-code-lab
+
+x-node: &node
+  build:
+    context: ..
+    dockerfile: lab/node.Dockerfile
+  image: zammad-as-code-lab-node
+  # Required to run systemd and Docker inside the container. Lab use only.
+  privileged: true
+  cgroup: private
+  tmpfs: [/run, /run/lock]
+  depends_on: [control]
+
+services:
+  control:
+    build:
+      context: ..
+      dockerfile: lab/control.Dockerfile
+    init: true
+    volumes:
+      - ..:/work
+      - keys:/keys
+
+  # Stands in for the storage at another location.
+  offsite:
+    image: restic/rest-server:0.14.0
+    environment:
+      DISABLE_AUTHENTICATION: "1"
+    volumes:
+      - offsite:/data
+
+  zammad-test:
+    <<: *node
+    hostname: zammad-test
+    ports: ["127.0.0.1:${LAB_TEST_PORT:-18081}:8080"]
+    volumes:
+      - keys:/keys:ro
+      - test-docker:/var/lib/docker
+      - test-containerd:/var/lib/containerd
+
+  zammad-live:
+    <<: *node
+    hostname: zammad-live
+    ports: ["127.0.0.1:${LAB_LIVE_PORT:-18082}:8080"]
+    volumes:
+      - keys:/keys:ro
+      - live-docker:/var/lib/docker
+      - live-containerd:/var/lib/containerd
+
+volumes:
+  keys:
+  offsite:
+  test-docker:
+  test-containerd:
+  live-docker:
+  live-containerd:

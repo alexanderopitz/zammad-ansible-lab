@@ -1,0 +1,51 @@
+---
+- name: Check the offsite settings
+  ansible.builtin.assert:
+    that:
+      - zammad_offsite_repository | length > 0
+      - zammad_offsite_password | length > 0
+    fail_msg: >-
+      zammad_offsite_enabled is true, but the repository or the password is empty.
+      Set ZAMMAD_OFFSITE_REPOSITORY and ZAMMAD_OFFSITE_PASSWORD, see docs/offsite-backup.md.
+    quiet: true
+  when: zammad_offsite_enabled | bool
+
+- name: Install restic
+  ansible.builtin.apt:
+    name: restic
+  when: zammad_offsite_enabled | bool
+
+- name: Install the offsite script
+  ansible.builtin.template:
+    src: zammad-offsite.sh.j2
+    dest: /usr/local/sbin/zammad-offsite
+    owner: root
+    group: root
+    mode: "0755"
+  when: zammad_offsite_enabled | bool
+
+- name: Install the offsite unit
+  ansible.builtin.template:
+    src: zammad-offsite.service.j2
+    dest: /etc/systemd/system/zammad-offsite.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+  when: zammad_offsite_enabled | bool
+
+- name: Write the offsite credentials
+  ansible.builtin.template:
+    src: offsite.env.j2
+    dest: "{{ zammad_dir }}/offsite.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: zammad_offsite_enabled | bool
+
+- name: Remove the offsite credentials when disabled
+  ansible.builtin.file:
+    path: "{{ zammad_dir }}/offsite.env"
+    state: absent
+  when: not zammad_offsite_enabled | bool

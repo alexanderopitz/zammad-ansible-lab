@@ -1,0 +1,12 @@
+---
+# Compose runs the one-shot container zammad-init again on every start. It only
+# applies pending migrations, so its start alone does not count as a change.
+- name: Start the containers
+  community.docker.docker_compose_v2:
+    project_src: "{{ zammad_dir }}"
+    remove_orphans: true
+  register: zammad_start
+  retries: 3
+  delay: 15
+  until: zammad_start is succeeded
+  changed_when: zammad_start.actions | default([]) | rejectattr('id', 'search', 'zammad-init') | length > 0

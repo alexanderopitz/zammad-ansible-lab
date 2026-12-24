@@ -1,0 +1,14 @@
+---
+zammad_fqdn: "{{ lookup('ansible.builtin.env', 'ZAMMAD_LIVE_FQDN', default='zammad.example.com') }}"
+zammad_backup_keep_days: 14
+# Only report health warnings on live: an unrelated issue, such as an
+# unreachable mailbox, must not roll back a good update.
+zammad_health_strict: false
+
+# Encrypted offsite copy. Set to true after you have followed docs/offsite-backup.md.
+zammad_offsite_enabled: false
+zammad_offsite_repository: "{{ lookup('ansible.builtin.env', 'ZAMMAD_OFFSITE_REPOSITORY') }}"
+zammad_offsite_password: "{{ lookup('ansible.builtin.env', 'ZAMMAD_OFFSITE_PASSWORD') }}"
+zammad_offsite_env:
+  AWS_ACCESS_KEY_ID: "{{ lookup('ansible.builtin.env', 'ZAMMAD_OFFSITE_ACCESS_KEY') }}"
+  AWS_SECRET_ACCESS_KEY: "{{ lookup('ansible.builtin.env', 'ZAMMAD_OFFSITE_SECRET_KEY') }}"

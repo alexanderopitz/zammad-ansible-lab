@@ -1,0 +1,24 @@
+---
+restore_drill_dir: /opt/zammad-drill
+restore_drill_project: zammad-drill
+restore_drill_compose_url: https://raw.githubusercontent.com/zammad/zammad-docker-compose/{release}/docker-compose.yml
+
+# host: stream the backup from the server that created it
+# offsite: download it from the offsite repository, without using that server
+restore_drill_from: host
+# Offsite only: "latest" or a backup ID
+restore_drill_backup_id: latest
+
+# Set both to rehearse an update with the restored data.
+restore_drill_update_to: ""
+restore_drill_update_to_sha256: ""
+
+# Extra arguments for the ssh commands that stream the backup between the hosts.
+restore_drill_ssh_args: ""
+
+# The report is written on the control node. It contains counts, no ticket data.
+restore_drill_report: "{{ playbook_dir }}/../artifacts/restore-drill.json"
+
+# restore_drill_source_host: inventory name of the host that owns the backup
+# restore_drill_source_dir: directory of the backup on that host (not used for offsite)
+# restore_drill_offsite_env: environment for restic (offsite only)

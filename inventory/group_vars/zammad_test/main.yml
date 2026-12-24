@@ -1,0 +1,5 @@
+---
+zammad_fqdn: "{{ lookup('ansible.builtin.env', 'ZAMMAD_TEST_FQDN', default='zammad-test.example.com') }}"
+zammad_backup_keep_days: 3
+# An unhealthy test system must stop the promotion to live.
+zammad_health_strict: true

@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ansible
+      - run: yamllint --strict .
+      - run: ansible-lint
+      - run: shellcheck scripts/*.sh lab/*.sh
+      - run: python -m unittest discover -s tests
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Search the history for secrets
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  # Installs, updates, breaks, rolls back and restores real Zammad systems.
+  end-to-end:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash lab/lab.sh up
+      - run: bash lab/e2e.sh
+      - name: Show container logs
+        if: failure()
+        run: |
+          for node in zammad-test zammad-live; do
+            docker compose -f lab/docker-compose.yml exec -T "$node" \
+              bash -c 'cd /opt/zammad && docker compose ps -a && docker compose logs --tail 100' || true
+          done

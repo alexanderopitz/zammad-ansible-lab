@@ -1,0 +1,18 @@
+---
+# The data flows through a pipe, so nothing is stored on the control node.
+- name: Stream the backup from {{ restore_drill_source_host }}
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      ssh {{ restore_drill_ssh_args }} {{ restore_drill_source_ssh | quote }}
+      sudo tar -C {{ restore_drill_source_dir | quote }} -cf - .
+      | ssh {{ restore_drill_ssh_args }} {{ restore_drill_target_ssh | quote }}
+      sudo tar -C {{ (restore_drill_dir ~ '/backup/restore') | quote }} --no-same-owner -xf -
+    executable: /bin/bash
+  vars:
+    restore_drill_source_ssh: >-
+      {{ hostvars[restore_drill_source_host].ansible_user }}@{{ hostvars[restore_drill_source_host].ansible_host }}
+    restore_drill_target_ssh: "{{ hostvars[inventory_hostname].ansible_user }}@{{ hostvars[inventory_hostname].ansible_host }}"
+  delegate_to: localhost
+  become: false
+  changed_when: true
