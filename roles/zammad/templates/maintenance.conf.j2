@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+# Answers every request with status 503 and the maintenance page.
+pid /tmp/nginx.pid;
+events {}
+http {
+  access_log off;
+  default_type "text/html; charset=utf-8";
+  client_body_temp_path /tmp/body;
+  proxy_temp_path /tmp/proxy;
+  fastcgi_temp_path /tmp/fastcgi;
+  uwsgi_temp_path /tmp/uwsgi;
+  scgi_temp_path /tmp/scgi;
+  server {
+    listen 8080;
+    error_page 503 /index.html;
+    location / {
+      return 503;
+    }
+    location = /index.html {
+      internal;
+      root /maintenance;
+      add_header Retry-After 120 always;
+      add_header Cache-Control no-store always;
+    }
+  }
+}

@@ -19,7 +19,7 @@ flowchart LR
 | Topic | How it works |
 | --- | --- |
 | **Updates** | GitHub Actions looks for a new release four nights a week and promotes it from test to live. |
-| **Rollback** | Every update starts with a backup. If a check fails afterwards, the old release and its data come back automatically. |
+| **Rollback** | Every update starts with a backup. Users see a maintenance page until all checks have passed. If one fails, the old release and all data come back automatically. |
 | **Restore drill** | The newest live backup is restored in an isolated stack every week. Record counts and every attachment checksum are verified. |
 | **Groups and roles** | Described in Git and applied through the Zammad API, to test first and then to live. |
 | **Backups** | A systemd timer creates one per night, with checksums and a manifest. |

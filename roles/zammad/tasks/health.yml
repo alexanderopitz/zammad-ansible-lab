@@ -1,0 +1,25 @@
+---
+- name: Read the monitoring token
+  ansible.builtin.command:
+    cmd: docker compose exec -T zammad-railsserver bundle exec rails r "puts Setting.get('monitoring_token')"
+    chdir: "{{ zammad_dir }}"
+  register: zammad_monitoring_token
+  changed_when: false
+  no_log: true
+
+# The scheduler reports in a while after its start, hence the retries.
+- name: Ask Zammad for its health
+  ansible.builtin.uri:
+    url: "{{ zammad_local_url }}/api/v1/monitoring/health_check?token={{ zammad_monitoring_token.stdout_lines | last }}"
+  register: zammad_health
+  retries: 12
+  delay: 10
+  until: zammad_health_issues | length == 0
+  failed_when: false
+  no_log: true
+
+- name: Evaluate the health check
+  ansible.builtin.assert:
+    that: zammad_health_issues | length == 0 or not zammad_health_strict | bool
+    fail_msg: "Zammad reports: {{ zammad_health_issues | join('; ') }}"
+    success_msg: "Zammad reports: {{ zammad_health_issues | join('; ') | default('healthy', true) }}"

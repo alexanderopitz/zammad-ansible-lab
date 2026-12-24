@@ -38,9 +38,6 @@ test_track() {
     -e "restore_drill_update_to=$NEW" -e "restore_drill_update_to_sha256=$NEW_SHA256"
 
   step "Test: the drill must reject a damaged backup"
-  damaged=20000101T000000Z
-  on zammad-live cp -a "/var/backups/zammad/$backup" "/var/backups/zammad/$damaged"
-  on zammad-live truncate -s -1 "/var/backups/zammad/$damaged/manifest.json"
   if play playbooks/restore-drill.yml -e "backup_id=$damaged"; then
     fail "the drill accepted a damaged backup"
   fi
@@ -49,10 +46,16 @@ test_track() {
 }
 
 live_track() {
-  step "Live: a failing update must roll back"
-  if deploy zammad_live "$NEW" "$NEW_SHA256" -e zammad_acceptance_command=false; then
+  step "Live: a failing update must stay closed to users and roll back"
+  # Leaves a file behind if users are locked out and no email is fetched, then fails.
+  # shellcheck disable=SC2016 # expanded on the server
+  acceptance='test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080)" = 503'
+  acceptance+=' && ! docker compose ps --services --status running | grep -q scheduler'
+  acceptance+=' && touch /root/was-closed; false'
+  if deploy zammad_live "$NEW" "$NEW_SHA256" -e "{\"zammad_acceptance_command\": ${acceptance@Q}}"; then
     fail "the update should have failed"
   fi
+  on zammad-live rm /root/was-closed || fail "Zammad was open during the checks"
   expect_live "$OLD"
 
   step "Live: update to $NEW"
@@ -80,6 +83,10 @@ backup="$(on zammad-live zammad-backup | tail -n 1)"
 on zammad-live zammad-offsite push
 counts="$(on zammad-live zammad-counts)"
 echo "Backup $backup: $counts"
+# Prepared here, because the live track deletes the original at some point.
+damaged=20000101T000000Z
+on zammad-live cp -a "/var/backups/zammad/$backup" "/var/backups/zammad/$damaged"
+on zammad-live truncate -s -1 "/var/backups/zammad/$damaged/manifest.json"
 
 step "Continue on both servers in parallel"
 logs="$(mktemp -d)"

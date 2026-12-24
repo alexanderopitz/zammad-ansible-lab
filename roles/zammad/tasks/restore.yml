@@ -28,11 +28,25 @@
     zammad_stack_release: "{{ zammad_manifest.release }}"
     zammad_stack_sha256: "{{ zammad_manifest.compose_sha256 }}"
 
+# Before the downtime, and only what is missing, so a rollback works without the registry.
+- name: Pull missing images
+  ansible.builtin.command:
+    cmd: docker compose pull --quiet --policy missing
+    chdir: "{{ zammad_dir }}"
+  register: zammad_restore_pull
+  changed_when: false
+  retries: 3
+  delay: 15
+  until: zammad_restore_pull is succeeded
+
 - name: Stop the stack
   community.docker.docker_compose_v2:
     project_src: "{{ zammad_dir }}"
     state: absent
     remove_orphans: true
+
+- name: Show the maintenance page
+  ansible.builtin.include_tasks: maintenance.yml
 
 # Both are derived data. The search index is rebuilt from the restored database, and
 # neither service is guaranteed to read files written by a newer version of itself.
@@ -63,11 +77,15 @@
     chdir: "{{ zammad_backup_dir }}"
   changed_when: true
 
-- name: Start the restored stack
+- name: Start the restored stack behind the maintenance page
   ansible.builtin.include_tasks: start.yml
+  vars:
+    zammad_closed: true
 
 - name: Test the restored stack
   ansible.builtin.include_tasks: smoke_test.yml
+  vars:
+    zammad_closed: true
 
 - name: Record the restored release
   ansible.builtin.copy:
@@ -79,3 +97,9 @@
   ansible.builtin.file:
     path: "{{ zammad_dir }}/.update-in-progress"
     state: absent
+
+- name: Open the restored system to users
+  ansible.builtin.include_tasks: start.yml
+
+- name: Test the open system
+  ansible.builtin.include_tasks: smoke_test.yml

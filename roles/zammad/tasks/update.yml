@@ -48,9 +48,12 @@
   block:
     - name: Stop the application
       ansible.builtin.command:
-        cmd: docker compose stop zammad-nginx zammad-scheduler zammad-websocket zammad-railsserver
+        cmd: docker compose rm --stop --force zammad-nginx zammad-scheduler zammad-websocket zammad-railsserver
         chdir: "{{ zammad_dir }}"
       changed_when: true
+
+    - name: Show the maintenance page
+      ansible.builtin.include_tasks: maintenance.yml
 
     - name: Back up before the update
       ansible.builtin.include_tasks: backup.yml
@@ -68,7 +71,10 @@
     dest: "{{ zammad_dir }}/.update-in-progress"
     mode: "0600"
 
-- name: Update with rollback
+# Nothing new can arrive in this phase, so a rollback loses nothing.
+- name: Update behind the maintenance page
+  vars:
+    zammad_closed: true
   block:
     - name: Count the records before the update
       ansible.builtin.command:
@@ -117,6 +123,8 @@
       ansible.builtin.include_tasks: restore.yml
       vars:
         zammad_restore_id: "{{ zammad_backup_id }}"
+        zammad_health_strict: false
+        zammad_closed: false # overrides the value of this block
 
     - name: Report the rollback
       ansible.builtin.fail:
@@ -134,6 +142,38 @@
   ansible.builtin.file:
     path: "{{ zammad_dir }}/.update-in-progress"
     state: absent
+
+- name: Open Zammad to users
+  block:
+    - name: Remove the maintenance page and start everything
+      ansible.builtin.include_tasks: start.yml
+
+    - name: Test the open system
+      ansible.builtin.include_tasks: smoke_test.yml
+  rescue:
+    - name: Remember what failed after opening
+      ansible.builtin.set_fact:
+        zammad_update_error: "{{ ansible_failed_task.name | default('unknown task') }}"
+
+    - name: Keep the new release
+      ansible.builtin.fail:
+        msg: >-
+          {{ zammad_release }} is installed and open to users, but "{{ zammad_update_error }}" failed.
+          There was no rollback, because it would delete what has arrived since. To return to
+          {{ zammad_deployed_release }} anyway, run playbooks/restore.yml with backup {{ zammad_backup_id }}.
+      when: not zammad_rollback_after_opening | bool
+
+    - name: Roll back the open system
+      ansible.builtin.include_tasks: restore.yml
+      vars:
+        zammad_restore_id: "{{ zammad_backup_id }}"
+        zammad_health_strict: false
+
+    - name: Report the rollback of the open system
+      ansible.builtin.fail:
+        msg: >-
+          The update to {{ zammad_release }} failed at "{{ zammad_update_error }}".
+          Rolled back to {{ zammad_deployed_release }} with backup {{ zammad_backup_id }}.
 
 - name: List the images of the new release
   ansible.builtin.command:

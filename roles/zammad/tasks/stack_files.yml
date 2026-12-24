@@ -16,8 +16,9 @@
     mode: "0600"
   no_log: true
 
-- name: Write the Compose override
+- name: Write the Compose overrides
   ansible.builtin.template:
-    src: docker-compose.override.yml.j2
-    dest: "{{ zammad_dir }}/docker-compose.override.yml"
+    src: "{{ item }}.j2"
+    dest: "{{ zammad_dir }}/{{ item }}"
     mode: "0600"
+  loop: [docker-compose.override.yml, docker-compose.closed.yml]

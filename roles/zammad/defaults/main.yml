@@ -53,6 +53,14 @@ zammad_health_strict: true
 # A new system has no administrator yet, which is not a failure.
 zammad_health_ignored:
   - The system setup is not completed.
-# Optional shell command that runs on the host after an update.
-# A non-zero exit code triggers the rollback.
+# Optional shell command that runs on the host after an update, before users get in.
+# A non-zero exit code triggers the rollback. The public port still shows the maintenance
+# page, so reach Zammad with: docker compose exec -T zammad-nginx curl http://127.0.0.1:8080
 zammad_acceptance_command: ""
+# What to do if Zammad has a problem after it was opened to users. true: roll back and lose
+# what has arrived since. false: keep the new release and fail, so that you can decide.
+zammad_rollback_after_opening: false
+
+# --- Maintenance page --------------------------------------------------------
+zammad_maintenance_title: We will be right back
+zammad_maintenance_text: The ticket system is being updated. This page reloads by itself.

@@ -3,3 +3,5 @@ zammad_fqdn: "{{ lookup('ansible.builtin.env', 'ZAMMAD_TEST_FQDN', default='zamm
 zammad_backup_keep_days: 3
 # An unhealthy test system must stop the promotion to live.
 zammad_health_strict: true
+# Nothing valuable can arrive here, so always return to a working release.
+zammad_rollback_after_opening: true

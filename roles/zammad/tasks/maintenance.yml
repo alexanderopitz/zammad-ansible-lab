@@ -1,0 +1,27 @@
+---
+# Shows the maintenance page on the public port. Zammad's own nginx must be stopped.
+- name: Read the image of the web server
+  ansible.builtin.command:
+    cmd: docker compose config --format json
+    chdir: "{{ zammad_dir }}"
+  register: zammad_compose_config
+  changed_when: false
+  no_log: true
+
+- name: Remove an earlier maintenance page
+  ansible.builtin.command:
+    cmd: docker rm --force {{ zammad_project }}-maintenance
+  changed_when: false
+  failed_when: false
+
+# The Zammad image contains nginx, so no additional image is needed.
+- name: Show the maintenance page
+  ansible.builtin.command:
+    cmd: >-
+      docker run --detach --name {{ zammad_project }}-maintenance --restart unless-stopped
+      --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges
+      --publish {{ zammad_bind_address }}:{{ zammad_port }}:8080
+      --volume {{ zammad_dir }}/maintenance:/maintenance:ro
+      --entrypoint nginx {{ (zammad_compose_config.stdout | from_json).services['zammad-nginx'].image }}
+      -e /dev/stderr -c /maintenance/nginx.conf -g 'daemon off;'
+  changed_when: true

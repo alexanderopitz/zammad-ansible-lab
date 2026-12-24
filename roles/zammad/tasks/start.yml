@@ -1,9 +1,24 @@
 ---
+# With zammad_closed, the maintenance page stays, and nginx and the scheduler are held back.
+- name: Look for the maintenance page
+  ansible.builtin.command:
+    cmd: docker ps --all --quiet --filter name=^{{ zammad_project }}-maintenance$
+  register: zammad_maintenance
+  changed_when: false
+  when: not zammad_closed
+
+- name: Remove the maintenance page
+  ansible.builtin.command:
+    cmd: docker rm --force {{ zammad_project }}-maintenance
+  changed_when: true
+  when: not zammad_closed and zammad_maintenance.stdout | length > 0
+
 # Compose runs the one-shot container zammad-init again on every start. It only
 # applies pending migrations, so its start alone does not count as a change.
 - name: Start the containers
   community.docker.docker_compose_v2:
     project_src: "{{ zammad_dir }}"
+    files: "{{ ['docker-compose.yml', 'docker-compose.override.yml'] + (['docker-compose.closed.yml'] if zammad_closed else []) }}"
     remove_orphans: true
   register: zammad_start
   retries: 3

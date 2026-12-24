@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# Added while an update or restore is checked: Zammad runs, but nobody can reach it,
+# and it fetches no email. Everything it would accept now could be lost in a rollback.
+---
+services:
+  zammad-nginx:
+    ports: !reset []
+  zammad-scheduler:
+    profiles: [open]

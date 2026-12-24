@@ -15,10 +15,21 @@
 
 1. Download the new Compose file, verify its checksum, and pull the images. Zammad keeps running.
 2. Stop if the PostgreSQL major version changes, because the data volume would need a manual migration.
-3. Stop the application and create a backup. Stopping first means that the backup misses no ticket.
-4. Start the new release. Zammad runs its database migrations.
-5. Run the smoke test: web interface, running services, Zammad's own health check, record counts, and your optional `zammad_acceptance_command`.
-6. If a step after the backup fails, restore the old release together with the backup.
+3. Stop the application, show the maintenance page, and create a backup.
+4. Start the new release behind the maintenance page. Zammad runs its database migrations.
+5. Check the web interface, the running services, the record counts, and your optional `zammad_acceptance_command`. If anything fails, restore the old release together with the backup.
+6. Open Zammad: remove the maintenance page and start the scheduler. Then ask Zammad for its own health.
+
+Until step 6, users cannot reach Zammad, and the scheduler, which fetches email, does not run. **A rollback in this phase loses nothing**, because nothing can arrive. Email waits in the mailbox, and requests from other systems receive status 503.
+
+Zammad's health check needs the scheduler, so it can only run after opening. If it finds a problem then, the setting `zammad_rollback_after_opening` decides:
+
+| System | Setting | Result |
+| --- | --- | --- |
+| test | `true` | Rolls back, because its tickets are disposable |
+| live | `false` | Keeps the new release and fails the job, so that you can decide |
+
+A restore uses the same maintenance page and the same order.
 
 An interrupted run leaves `/opt/zammad/.update-in-progress` behind. The playbook then refuses to continue until you restore, because the state of the database is unknown.
 
@@ -29,7 +40,7 @@ An interrupted run leaves `/opt/zammad/.update-in-progress` behind. The playbook
 | `plan` | none | Nothing is deployed |
 | `test` | `test` | Test rolls back, the release is blocked |
 | `rehearse` | `drill` | Live stays untouched, the next run tries again |
-| `live` | `live` | Live rolls back, the release is blocked |
+| `live` | `live` | Live rolls back, or stays on the new release if it was already open. The release is blocked |
 
 After each successful deployment the pipeline commits the new release to Git. Git therefore shows what is installed. Blocked releases are listed in `inventory/blocked-releases.txt`, which prevents the same failing update every night.
 

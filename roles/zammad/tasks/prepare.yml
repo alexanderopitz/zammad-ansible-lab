@@ -12,6 +12,25 @@
     - "{{ zammad_dir }}/secrets"
     - "{{ zammad_backup_dir }}"
 
+- name: Create the directory of the maintenance page
+  ansible.builtin.file:
+    path: "{{ zammad_dir }}/maintenance"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the maintenance page
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ zammad_dir }}/maintenance/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: maintenance.html.j2, dest: index.html }
+    - { src: maintenance.conf.j2, dest: nginx.conf }
+
 # The passwords are created on the host and never leave it, so there is no secret
 # to store in Git. A database dump does not contain them: a restore works anywhere.
 - name: Generate database passwords once

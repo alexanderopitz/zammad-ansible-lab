@@ -20,6 +20,8 @@ Work in the lab. Start it with `bash lab/lab.sh up` and run `bash lab/e2e.sh` on
 
 4. **Total loss.** Stop `zammad-live` with `docker compose -f lab/docker-compose.yml stop zammad-live` and run the drill with `-e drill_from=offsite`. Why does it still work?
 
+5. **Maintenance page.** Open live in the browser and run an update with `-e zammad_acceptance_command=false`. When does the page appear, and why does the scheduler start last?
+
 ## Pipelines
 
 1. **Promotion.** Follow the outputs of the job `plan` in `.github/workflows/update.yml`. When does `rehearse` run although `test` was skipped?
