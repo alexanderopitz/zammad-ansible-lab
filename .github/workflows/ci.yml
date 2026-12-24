@@ -42,8 +42,15 @@ jobs:
   # Installs, updates, breaks, rolls back and restores real Zammad systems.
   end-to-end:
     needs: lint
+    name: end-to-end (${{ matrix.os }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ["ubuntu:24.04", "debian:12", "debian:13"]
+    env:
+      LAB_OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

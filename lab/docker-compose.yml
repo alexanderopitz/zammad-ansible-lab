@@ -5,7 +5,8 @@ x-node: &node
   build:
     context: ..
     dockerfile: lab/node.Dockerfile
-  image: zammad-as-code-lab-node
+    args:
+      LAB_OS: ${LAB_OS:-ubuntu:24.04}
   # Required to run systemd and Docker inside the container. Lab use only.
   privileged: true
   cgroup: private

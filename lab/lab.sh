@@ -4,6 +4,7 @@
 #   lab.sh play ARGS...     run ansible-playbook on the control node
 #   lab.sh exec COMMAND...  run any command on the control node
 #   lab.sh down             delete the lab including all its data
+# LAB_OS selects the system of the servers: ubuntu:24.04 (default), debian:12 or debian:13
 set -euo pipefail
 cd "$(dirname "$0")"
 # Git Bash on Windows must not rewrite container paths.
@@ -27,5 +28,5 @@ case "$command" in
   play) docker compose exec -T control ansible-playbook "$@" ;;
   exec) docker compose exec -T control "$@" ;;
   down) docker compose down --volumes "$@" ;;
-  *) sed -n '2,6s/^# \{0,1\}//p' "$(basename "$0")" ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$(basename "$0")" ;;
 esac

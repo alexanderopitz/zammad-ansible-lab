@@ -77,6 +77,8 @@ bash lab/lab.sh play playbooks/restore-drill.yml
 
 Delete the lab and its data with `bash lab/lab.sh down`.
 
+The servers run Ubuntu 24.04. To try Debian instead, start a fresh lab with `LAB_OS=debian:13 bash lab/lab.sh up` or `LAB_OS=debian:12 bash lab/lab.sh up`. CI runs the end-to-end test on all three.
+
 > [!WARNING]
 > The lab servers are privileged containers. Use them on your own computer only.
 
