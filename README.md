@@ -21,6 +21,7 @@ flowchart LR
 | **Updates** | GitHub Actions looks for a new release four nights a week and promotes it from test to live. |
 | **Rollback** | Every update starts with a backup. If a check fails afterwards, the old release and its data come back automatically. |
 | **Restore drill** | The newest live backup is restored in an isolated stack every week. Record counts and every attachment checksum are verified. |
+| **Groups and roles** | Described in Git and applied through the Zammad API, to test first and then to live. |
 | **Backups** | A systemd timer creates one per night, with checksums and a manifest. |
 | **Offsite copy** | Optionally, restic encrypts each nightly backup and uploads it to another location. The drill can test that copy without the live server. |
 | **No secrets in Git** | Database passwords are generated on the server. Host names and SSH keys come from GitHub secrets. |
@@ -61,6 +62,7 @@ You need two servers with Debian 12/13 or Ubuntu 24.04, SSH access with sudo, an
 | Command | Purpose |
 | --- | --- |
 | `ansible-playbook playbooks/deploy.yml -e target=zammad_test` | Install, configure or update |
+| `ansible-playbook playbooks/configure.yml -e target=zammad_test` | Apply groups and roles |
 | `ansible-playbook playbooks/smoke-test.yml -e target=zammad_live` | Check a running system |
 | `ansible-playbook playbooks/backup.yml -e target=zammad_live` | Create a backup now |
 | `ansible-playbook playbooks/restore-drill.yml` | Test the newest live backup |
@@ -72,17 +74,19 @@ There is no default target, so a forgotten option cannot hit live.
 
 ```text
 inventory/      hosts and the desired release of each environment
+config/         groups and roles in Zammad
 playbooks/      entry points
-roles/          docker, zammad, restore_drill
+roles/          docker, zammad, zammad_settings, restore_drill
 scripts/        release selection for the pipeline
 lab/            simulated servers and the end-to-end test
-.github/        CI, update, deploy and restore drill workflows
+.github/        CI, update, deploy, configure and restore drill workflows
 ```
 
 ## Learn more
 
 - [Architecture](docs/architecture.md): how the parts work and why they were built this way
 - [Setup](docs/setup.md): servers, GitHub environments and secrets
+- [Groups and roles](docs/configuration.md): manage Zammad settings in Git
 - [Offsite backup](docs/offsite-backup.md): encrypted copies at another location
 - [Operations](docs/operations.md): failed updates, restores and known limits
 - [Exercises](docs/exercises.md): learn Ansible and pipelines with this project

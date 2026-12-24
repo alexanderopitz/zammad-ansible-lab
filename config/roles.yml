@@ -1,0 +1,11 @@
+---
+# Roles, applied to test and live by playbooks/configure.yml.
+# Replace the empty list. Example:
+#
+# zammad_settings_roles:
+#   - name: Service Desk Agent
+#     permissions: [ticket.agent, user_preferences]
+#     groups:
+#       Service Desk: [full]
+#       Service Desk::Second Level: [read, create]
+zammad_settings_roles: []

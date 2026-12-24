@@ -1,0 +1,7 @@
+---
+zammad_settings_groups:
+  - name: Service Desk
+    note: First contact for all requests
+  - name: Service Desk::Second Level
+    note: Takes over difficult cases
+    follow_up_possible: new_ticket

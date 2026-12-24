@@ -26,6 +26,13 @@ test_track() {
   step "Test: update to $NEW"
   deploy zammad_test "$NEW" "$NEW_SHA256"
 
+  step "Test: apply groups and roles, a second run must change nothing"
+  configure=(playbooks/configure.yml -e target=zammad_test -e config_dir=/work/lab/config --diff)
+  play "${configure[@]}"
+  output="$(play "${configure[@]}")"
+  echo "$output"
+  [[ "$output" == *"changed=0 "* ]] || fail "the settings are not idempotent"
+
   step "Test: restore the offsite copy and rehearse the update"
   play playbooks/restore-drill.yml -e drill_from=offsite -e "backup_id=$backup" \
     -e "restore_drill_update_to=$NEW" -e "restore_drill_update_to_sha256=$NEW_SHA256"

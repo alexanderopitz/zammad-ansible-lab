@@ -1,0 +1,10 @@
+---
+# Ticket groups, applied to test and live by playbooks/configure.yml.
+# Replace the empty list. Example:
+#
+# zammad_settings_groups:
+#   - name: Service Desk
+#     note: First contact for all requests
+#   - name: Service Desk::Second Level   # a subgroup, listed after its parent
+#     follow_up_possible: new_ticket
+zammad_settings_groups: []

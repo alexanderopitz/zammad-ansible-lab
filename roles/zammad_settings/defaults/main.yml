@@ -1,0 +1,8 @@
+---
+zammad_settings_dir: /opt/zammad
+zammad_settings_url: "http://{{ '127.0.0.1' if zammad_bind_address | default('127.0.0.1') == '0.0.0.0'
+  else zammad_bind_address | default('127.0.0.1') }}:{{ zammad_port | default(8080) }}"
+
+# Desired objects, see config/. Objects that are not listed stay untouched.
+zammad_settings_groups: []
+zammad_settings_roles: []

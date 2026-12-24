@@ -1,0 +1,8 @@
+---
+zammad_settings_roles:
+  - name: Service Desk Agent
+    note: Works on tickets of the service desk
+    permissions: [ticket.agent, user_preferences]
+    groups:
+      Service Desk: [full]
+      Service Desk::Second Level: [read, create]

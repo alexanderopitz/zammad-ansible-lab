@@ -1,0 +1,13 @@
+---
+# Applies the groups and roles in config/ through the Zammad API.
+#   ansible-playbook playbooks/configure.yml -e target=zammad_test
+# Add --check --diff to see the differences without changing anything.
+- name: Configure Zammad
+  hosts: "{{ target }}"
+  become: true
+  gather_facts: false
+  vars_files:
+    - "{{ config_dir | default(playbook_dir ~ '/../config') }}/groups.yml"
+    - "{{ config_dir | default(playbook_dir ~ '/../config') }}/roles.yml"
+  roles:
+    - role: zammad_settings

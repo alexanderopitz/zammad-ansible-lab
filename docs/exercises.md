@@ -10,6 +10,8 @@ Work in the lab. Start it with `bash lab/lab.sh up` and run `bash lab/e2e.sh` on
 4. **Error handling.** Read `block`, `rescue` and `always` in `roles/zammad/tasks/update.yml` and `roles/restore_drill/tasks/main.yml`. Why does one use `rescue` and the other `always`?
 5. **New role.** Write a role that installs Caddy as a reverse proxy in front of Zammad.
 
+6. **Settings as code.** Run `playbooks/configure.yml` with `-e target=zammad_test -e config_dir=/work/lab/config`, change the note of a group in the browser, and run it again with `--check --diff`. Then add support for another object type to `roles/zammad_settings/library/zammad_object.py`.
+
 ## Backup and restore
 
 1. **Break a backup.** Change one byte in a file below `/var/backups/zammad` on `zammad-live` and run the drill. Which check notices it?

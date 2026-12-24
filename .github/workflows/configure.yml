@@ -1,0 +1,52 @@
+name: Configure
+
+# Applies the groups and roles in config/ to test first, then to live.
+on:
+  push:
+    branches: [main]
+    paths: ["config/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zammad-operations
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    environment: test
+    env:
+      ZAMMAD_SSH_USER: ${{ secrets.ZAMMAD_SSH_USER }}
+      ZAMMAD_TEST_HOST: ${{ secrets.ZAMMAD_TEST_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ansible
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - run: ansible-playbook playbooks/configure.yml -e target=zammad_test --diff
+
+  live:
+    needs: test
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    environment: live
+    env:
+      ZAMMAD_SSH_USER: ${{ secrets.ZAMMAD_SSH_USER }}
+      ZAMMAD_LIVE_HOST: ${{ secrets.ZAMMAD_LIVE_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ansible
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - run: ansible-playbook playbooks/configure.yml -e target=zammad_live --diff

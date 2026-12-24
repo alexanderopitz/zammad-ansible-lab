@@ -1,0 +1,54 @@
+---
+- name: Refuse to manage the Admin role
+  ansible.builtin.assert:
+    that: "'admin' not in (zammad_settings_roles | map(attribute='name') | map('lower'))"
+    fail_msg: A mistake in the role Admin could lock everybody out, so it cannot be managed here.
+    quiet: true
+
+- name: Apply the settings
+  block:
+    - name: Create a temporary API token
+      ansible.builtin.command:
+        cmd: docker compose exec -T zammad-railsserver bundle exec rails r -
+        chdir: "{{ zammad_settings_dir }}"
+        stdin: "{{ lookup('ansible.builtin.file', 'open_session.rb') }}"
+      register: zammad_settings_session
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      no_log: true
+
+    # Separate from the task above, whose output is hidden because of the token.
+    - name: Check that the token was created
+      ansible.builtin.assert:
+        that: zammad_settings_session.rc == 0
+        fail_msg: "{{ zammad_settings_session.stderr_lines | last | default('Zammad did not answer.') }}"
+        quiet: true
+
+    - name: Manage groups
+      zammad_object:
+        url: "{{ zammad_settings_url }}"
+        token: "{{ zammad_settings_session.stdout_lines | last }}"
+        type: groups
+        attributes: "{{ item }}"
+      loop: "{{ zammad_settings_groups }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Manage roles
+      zammad_object:
+        url: "{{ zammad_settings_url }}"
+        token: "{{ zammad_settings_session.stdout_lines | last }}"
+        type: roles
+        attributes: "{{ item }}"
+      loop: "{{ zammad_settings_roles }}"
+      loop_control:
+        label: "{{ item.name }}"
+  always:
+    - name: Delete the API token
+      ansible.builtin.command:
+        cmd: docker compose exec -T zammad-railsserver bundle exec rails r -
+        chdir: "{{ zammad_settings_dir }}"
+        stdin: "{{ lookup('ansible.builtin.file', 'close_session.rb') }}"
+      changed_when: false
+      check_mode: false
