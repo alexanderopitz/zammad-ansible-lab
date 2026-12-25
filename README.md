@@ -123,3 +123,13 @@ lab/            simulated servers and the end-to-end test
 - [Exercises](docs/exercises.md): learn Ansible and pipelines with this project
 
 This is a community project and not affiliated with Zammad GmbH. Licensed under the [MIT License](LICENSE).
+
+## How this was built
+
+Most of the code was written with the help of AI assistants. I defined the requirements, made the architecture decisions, tested the result and reviewed parts of the code.
+
+- **Automated tests:** the full life cycle with update, rollback and restore, in the Docker lab on Ubuntu 24.04, Debian 12 and Debian 13
+- **Tested by hand:** in the lab on my own PC
+- **Not tested:** production use
+
+Found a mistake? Please open an issue.
