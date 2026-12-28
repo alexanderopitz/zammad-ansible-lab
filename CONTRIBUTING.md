@@ -43,6 +43,7 @@ GitHub sends an email when a scheduled workflow fails. It also switches schedule
 
 Dependabot does not know these places:
 
+- `requirements.yml`: the Ansible collections. Set the commit and the version in the comment.
 - `lab/releases.sh`: the Zammad releases of the lab. Move them forward from time to time.
 - `.github/workflows/ci.yml`: the version of gitleaks.
 - `lab/lab.sh`, `lab/node.Dockerfile` and `.github/workflows/end-to-end.yml`: the supported operating systems.

@@ -5,7 +5,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt requirements.yml /tmp/
 RUN pip install --no-cache-dir -r /tmp/requirements.txt \
-  && ansible-galaxy collection install -r /tmp/requirements.yml
+  && ansible-galaxy collection install --no-deps -r /tmp/requirements.yml
 COPY lab/control-entrypoint.sh /usr/local/bin/
 ENTRYPOINT ["bash", "/usr/local/bin/control-entrypoint.sh"]
 WORKDIR /work

@@ -1,4 +1,10 @@
 ---
+# Installed from GitHub, because Ansible Galaxy is unavailable at times.
+# Use "ansible-galaxy collection install --no-deps", all dependencies are listed here.
 collections:
-  - name: community.docker
-    version: 5.4.2
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: ade613b433b4511d918141ad926b88b5c623a207 # 5.4.2
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5

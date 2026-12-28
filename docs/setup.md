@@ -57,7 +57,7 @@ GitHub notifies you by email about failed workflows. Scheduled workflow failures
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-ansible-galaxy collection install -r requirements.yml
+ansible-galaxy collection install --no-deps -r requirements.yml
 
 export ZAMMAD_TEST_HOST=test.example.com ZAMMAD_TEST_FQDN=test.example.com
 ansible-playbook playbooks/deploy.yml -e target=zammad_test
