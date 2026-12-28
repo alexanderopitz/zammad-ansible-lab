@@ -1,0 +1,61 @@
+name: End-to-end
+
+# CI calls this workflow with the releases from lab/releases.sh. Every week it runs on its
+# own with the newest Zammad release, so that a change upstream does not go unnoticed.
+on:
+  schedule:
+    - cron: "23 5 * * 0" # Sunday, 05:23 UTC
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      pinned:
+        description: Use the releases from lab/releases.sh
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Installs, updates, breaks, rolls back and restores real Zammad systems.
+  end-to-end:
+    name: ${{ matrix.os }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ["ubuntu:24.04", "debian:12", "debian:13"]
+    env:
+      LAB_OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the newest Zammad release
+        if: ${{ !inputs.pinned }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          newest="$(python3 scripts/release.py newest)"
+          echo "$newest"
+          . lab/releases.sh
+          release="$(sed -n 's/^release=//p' <<<"$newest")"
+          if [ "$release" != "$NEW" ]; then
+            {
+              echo "LAB_OLD=$NEW"
+              echo "LAB_OLD_SHA256=$NEW_SHA256"
+              echo "LAB_NEW=$release"
+              echo "LAB_NEW_SHA256=$(sed -n 's/^sha256=//p' <<<"$newest")"
+            } >> "$GITHUB_ENV"
+          fi
+          echo "Tested with Zammad $release" >> "$GITHUB_STEP_SUMMARY"
+      - run: bash lab/lab.sh up
+      - run: bash lab/e2e.sh
+      - name: Show container logs
+        if: failure()
+        run: |
+          for node in zammad-test zammad-live; do
+            docker compose -f lab/docker-compose.yml exec -T "$node" \
+              bash -c 'cd /opt/zammad && docker compose ps -a && docker compose logs --tail 100' || true
+          done

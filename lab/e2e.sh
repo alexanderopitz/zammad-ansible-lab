@@ -3,10 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-OLD=v17.7.1
-OLD_SHA256=da594a8cad83a21ba9f2c27ddb40290b707cf52ac0de2f7dff45ecfc34265d60
-NEW=v17.7.2
-NEW_SHA256=e6a403b2c4faa4f333c3ed7a97179c155bbf565d4bf1d35dcee9e667ac84fbba
+. lab/releases.sh
 
 step() { printf '\n=== %s (%ss)\n' "$1" "$SECONDS"; }
 fail() { echo "FAILED: $1"; exit 1; }
@@ -81,6 +78,8 @@ step "Create a ticket on both servers and back up live"
 play lab/seed.yml -e target=zammad
 backup="$(on zammad-live zammad-backup | tail -n 1)"
 on zammad-live zammad-offsite push
+[ "$(on zammad-live curl -s -o /dev/null -w "%{http_code}" http://offsite:7070/zammad-backups)" = 403 ] ||
+  fail "the offsite storage is open without credentials"
 counts="$(on zammad-live zammad-counts)"
 echo "Backup $backup: $counts"
 # Prepared here, because the live track deletes the original at some point.

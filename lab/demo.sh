@@ -4,10 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-OLD=v17.7.1
-OLD_SHA256=da594a8cad83a21ba9f2c27ddb40290b707cf52ac0de2f7dff45ecfc34265d60
-NEW=v17.7.2
-NEW_SHA256=e6a403b2c4faa4f333c3ed7a97179c155bbf565d4bf1d35dcee9e667ac84fbba
+. lab/releases.sh
 
 say() { printf '\n\033[1;36m# %s\033[0m\n' "$1"; }
 on_live() { bash lab/lab.sh exec ssh zammad-live -l ansible sudo "$@"; }

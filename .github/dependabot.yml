@@ -1,12 +1,24 @@
 version: 2
+# The cooldown gives the community time to find broken or malicious releases.
+# It does not delay security updates.
 updates:
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/setup-ansible"]
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: pip
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       python: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /lab
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker-compose
+    directory: /lab
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

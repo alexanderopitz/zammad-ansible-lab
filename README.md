@@ -1,6 +1,7 @@
 # Zammad as Code
 
 [![CI](https://github.com/alexanderopitz/zammad-ansible-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexanderopitz/zammad-ansible-lab/actions/workflows/ci.yml)
+[![End-to-end](https://github.com/alexanderopitz/zammad-ansible-lab/actions/workflows/end-to-end.yml/badge.svg?branch=main)](https://github.com/alexanderopitz/zammad-ansible-lab/actions/workflows/end-to-end.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Run [Zammad](https://zammad.org) on a test and a live server with Ansible. New releases are installed on test first and reach live only after an update rehearsal with real data. A weekly drill proves that the backups can be restored.
@@ -77,7 +78,7 @@ bash lab/lab.sh play playbooks/restore-drill.yml
 
 Delete the lab and its data with `bash lab/lab.sh down`.
 
-The servers run Ubuntu 24.04. To try Debian instead, start a fresh lab with `LAB_OS=debian:13 bash lab/lab.sh up` or `LAB_OS=debian:12 bash lab/lab.sh up`. CI runs the end-to-end test on all three.
+The servers run Ubuntu 24.04. To try Debian instead, start a fresh lab with `LAB_OS=debian:13 bash lab/lab.sh up` or `LAB_OS=debian:12 bash lab/lab.sh up`. CI runs the end-to-end test on all three, and every week with the newest Zammad release.
 
 > [!WARNING]
 > The lab servers are privileged containers. Use them on your own computer only.
@@ -121,6 +122,7 @@ lab/            simulated servers and the end-to-end test
 - [Offsite backup](docs/offsite-backup.md): encrypted copies at another location
 - [Operations](docs/operations.md): failed updates, restores and known limits
 - [Exercises](docs/exercises.md): learn Ansible and pipelines with this project
+- [Contributing](CONTRIBUTING.md): check a change, and how the project is maintained
 
 This is a community project and not affiliated with Zammad GmbH. Licensed under the [MIT License](LICENSE).
 

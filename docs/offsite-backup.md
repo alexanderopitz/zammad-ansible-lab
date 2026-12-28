@@ -2,7 +2,7 @@
 
 A backup on the same server does not survive the loss of that server. This feature uploads the newest backup every night with [restic](https://restic.net). restic encrypts it **before** it leaves the server, so the storage provider sees neither tickets nor file names.
 
-It is off by default.
+It is off by default. The lab tests it with a small S3 server, not with a commercial provider, so try the restore with yours before you rely on it.
 
 ## Set it up
 

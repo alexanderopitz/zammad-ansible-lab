@@ -2,6 +2,7 @@
 """Choose and record the Zammad release of each environment.
 
   release.py plan [--min-age-days N]     decide what to update, as key=value lines
+  release.py newest                      print the newest Zammad release, as key=value lines
   release.py set ENV RELEASE SHA256      record a deployed release (ENV: test, live)
   release.py block RELEASE               never offer this release again
 
@@ -106,6 +107,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     plan_parser = commands.add_parser("plan")
     plan_parser.add_argument("--min-age-days", type=int, default=2)
+    commands.add_parser("newest")
     set_parser = commands.add_parser("set")
     set_parser.add_argument("env", choices=["test", "live"])
     set_parser.add_argument("release")
@@ -117,6 +119,11 @@ def main():
         write_release(ROOT, args.env, args.release, args.sha256)
     elif args.command == "block":
         block(ROOT, args.release)
+    elif args.command == "newest":
+        releases = json.loads(fetch(RELEASES_URL))
+        release = newest(releases, set(), 0, datetime.now(timezone.utc))
+        print(f"release={release}")
+        print(f"sha256={hashlib.sha256(fetch(COMPOSE_URL.format(release))).hexdigest()}")
     else:
         blocked = read_blocked(ROOT)
         test, test_sha256 = read_release(ROOT, "test")

@@ -23,12 +23,20 @@ services:
       - ..:/work
       - keys:/keys
 
-  # Stands in for the storage at another location.
+  # Stands in for the S3 storage at another location.
   offsite:
-    image: restic/rest-server:0.14.0
-    environment:
-      DISABLE_AUTHENTICATION: "1"
+    image: versity/versitygw:v1.12.0
+    depends_on: [control]
+    init: true
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        until [ -s /keys/s3-secret-key ]; do sleep 1; done
+        export ROOT_ACCESS_KEY=lab ROOT_SECRET_KEY="$$(cat /keys/s3-secret-key)"
+        mkdir -p /data/zammad-backups
+        exec versitygw --port :7070 posix /data
     volumes:
+      - keys:/keys:ro
       - offsite:/data
 
   zammad-test:
