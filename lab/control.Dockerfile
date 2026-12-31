@@ -1,5 +1,5 @@
 # The Ansible control node, so that nothing has to be installed on your computer.
-FROM python:3.13-slim
+FROM python:3.15-slim
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssh-client git shellcheck \
   && rm -rf /var/lib/apt/lists/*
